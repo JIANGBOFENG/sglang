@@ -1,0 +1,25 @@
+python/sglang/kernels/ops/attention/dsv4/fp4_indexer.py
+  s_9c28a2017aa5e4::t_6b09e8ce6bdbab 416-423,727-736,742-744,799-808,864-873
+test/registered/kernels/ops/attention/test_fp4_indexer.py
+  s_9c28a2017aa5e4::t_6b09e8ce6bdbab 482-484,493-504
+python/sglang/srt/mem_cache/kv_cache_configurator.py
+  s_9c28a2017aa5e4::t_6b09e8ce6bdbab 2216-2218
+python/sglang/srt/model_executor/pool_configurator.py
+  s_9c28a2017aa5e4::t_6b09e8ce6bdbab 1771-1773,1782-1788
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9c099d194698a2e709615c4b596ca4c1eabafe86",
+  "prompts": {},
+  "sessions": {
+    "s_9c28a2017aa5e4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23ff9-ee03-7a50-9e8b-032952e7ea34",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "砚峰 <jiangbofeng.jbf@ant-intl.com>"
+    }
+  }
+}
