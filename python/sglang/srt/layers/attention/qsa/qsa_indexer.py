@@ -7,11 +7,11 @@ from typing import Optional, Tuple
 import torch
 import torch.nn.functional as F
 
-from sglang.srt.batch_invariant_ops import is_batch_invariant_mode_enabled
 from sglang.srt.layers.attention.qsa.kernel import (
     average_pool_qsa_keys,
     expand_qsa_block_indices,
     qsa_fast_topk,
+    use_stable_qsa_topk,
 )
 from sglang.srt.layers.attention.qsa.metadata import (
     build_group_ring_slots,
@@ -608,7 +608,7 @@ class QSAIndexer(MultiPlatformOp):
             not _is_npu
             and q.is_cuda
             and self.block_topk == 512
-            and not is_batch_invariant_mode_enabled()
+            and not use_stable_qsa_topk()
         )
         logits = qsa_mqa_decode(
             q,

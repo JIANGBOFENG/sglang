@@ -215,3 +215,7 @@ python3 -m sglang.test.test_deterministic --test-mode radix_cache
 ```
 
 Expected result: All tests should show `Unique samples: 1` (perfectly deterministic).
+
+## Stable QSA block selection
+
+For CUDA models with Qwen sparse attention, set `SGLANG_QSA_STABLE_TOPK=1` to enable deterministic compressed-block selection during both prefill and decode. Equal scores favor the smaller block index. This setting affects only the QSA indexer. Other operators can still produce different outputs across batch shapes or prefill chunk boundaries. The global deterministic inference mode already enables stable QSA selection.
