@@ -9,7 +9,8 @@ import triton
 import triton.language as tl
 
 from sglang.srt.batch_invariant_ops import is_batch_invariant_mode_enabled
-from sglang.srt.utils import is_hip, is_npu
+from sglang.srt.environ import envs
+from sglang.srt.utils import is_cuda, is_hip, is_npu
 
 _is_npu = is_npu()
 
@@ -23,6 +24,13 @@ def average_pool_qsa_keys(key_groups: torch.Tensor) -> torch.Tensor:
             f"got {key_groups.shape}"
         )
     return key_groups.float().mean(dim=1).to(key_groups.dtype)
+
+
+def use_stable_qsa_topk() -> bool:
+    """Keep decode score generation in sync with the selector's input requirements."""
+    return is_batch_invariant_mode_enabled() or (
+        envs.SGLANG_QSA_STABLE_TOPK.get() and is_cuda()
+    )
 
 
 def qsa_fast_topk(
@@ -47,7 +55,7 @@ def qsa_fast_topk(
         return fast_topk(logits, lengths, topk, starts)
 
     if logits.is_cuda:
-        if is_batch_invariant_mode_enabled() and not is_hip():
+        if use_stable_qsa_topk() and not is_hip():
             from flashinfer import TopKTieBreak, top_k_ragged_transform
 
             return top_k_ragged_transform(
@@ -442,4 +450,5 @@ __all__ = [
     "qsa_fast_topk",
     "qsa_sparse_attention",
     "qsa_sparse_attention_reference",
+    "use_stable_qsa_topk",
 ]
