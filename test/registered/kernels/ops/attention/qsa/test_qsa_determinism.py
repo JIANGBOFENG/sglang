@@ -9,6 +9,7 @@ from sglang.srt.batch_invariant_ops import (
     disable_batch_invariant_mode,
     enable_batch_invariant_mode,
 )
+from sglang.srt.environ import envs
 from sglang.srt.layers.attention.qsa import qsa_indexer as qsa_indexer_module
 from sglang.srt.layers.attention.qsa.kernel import qsa_fast_topk
 from sglang.srt.layers.attention.qsa.qsa_indexer import QSAIndexer
@@ -22,7 +23,7 @@ register_cuda_ci(est_time=30, stage="nightly", runner_config="1-gpu-large")
 pytestmark = pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture
 def batch_invariant_mode() -> Iterator[None]:
     enable_batch_invariant_mode()
     try:
@@ -31,6 +32,17 @@ def batch_invariant_mode() -> Iterator[None]:
         disable_batch_invariant_mode()
 
 
+@pytest.fixture(params=["batch_invariant", "qsa_only"])
+def stable_topk(request: pytest.FixtureRequest) -> Iterator[None]:
+    if request.param == "batch_invariant":
+        request.getfixturevalue("batch_invariant_mode")
+        yield
+    else:
+        with envs.SGLANG_QSA_STABLE_TOPK.override(True):
+            yield
+
+
+@pytest.mark.usefixtures("stable_topk")
 @pytest.mark.parametrize("topk", [512, 2048])
 def test_qsa_topk_ragged_ties_and_graph(topk: int) -> None:
     torch.manual_seed(42)
@@ -55,20 +67,33 @@ def test_qsa_topk_ragged_ties_and_graph(topk: int) -> None:
     torch.testing.assert_close(captured, expected, rtol=0, atol=0)
 
 
-def test_qsa_decode_topk_repeatability(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.fixture(params=["default", "batch_invariant", "qsa_only"])
+def decode_mode(request: pytest.FixtureRequest) -> Iterator[str]:
+    if request.param == "batch_invariant":
+        request.getfixturevalue("batch_invariant_mode")
+    with envs.SGLANG_QSA_STABLE_TOPK.override(request.param == "qsa_only"):
+        yield request.param
+
+
+def test_qsa_decode_topk_repeatability(
+    monkeypatch: pytest.MonkeyPatch, decode_mode: str
+) -> None:
     torch.manual_seed(42)
     logits = torch.randn(16, 2048, device="cuda").round()
 
     def mock_mqa_decode(
         *args: object, min_scored_len: int, rows_per_request: int, num_query_heads: int
     ) -> torch.Tensor:
-        assert min_scored_len == 0
+        assert min_scored_len == (512 if decode_mode == "default" else 0)
         assert rows_per_request == 1
         return logits
 
     monkeypatch.setattr(qsa_indexer_module, "qsa_mqa_decode", mock_mqa_decode)
     indexer = SimpleNamespace(block_topk=512, index_n_heads=4)
     lengths = torch.full((16,), 2048, dtype=torch.int32, device="cuda")
+    if decode_mode == "default":
+        lengths.fill_(31)
+        logits.fill_(float("nan"))
     results = [
         QSAIndexer.select_decode_tokens(
             indexer,
@@ -85,8 +110,13 @@ def test_qsa_decode_topk_repeatability(monkeypatch: pytest.MonkeyPatch) -> None:
     ]
     for actual in results[1:]:
         torch.testing.assert_close(actual, results[0], rtol=0, atol=0)
+    if decode_mode == "default":
+        expected = torch.full_like(results[0], -1)
+        expected[:, :31] = torch.arange(31, device="cuda")
+        torch.testing.assert_close(results[0], expected, rtol=0, atol=0)
 
 
+@pytest.mark.usefixtures("batch_invariant_mode")
 def test_qsa_prefill_batch_invariance() -> None:
     torch.manual_seed(42)
     seq, heads, dim = 256, 3, 256

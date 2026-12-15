@@ -223,3 +223,9 @@ python3 -m sglang.test.test_deterministic --test-mode radix_cache
 ```
 
 Expected result: All tests should show `Unique samples: 1` (perfectly deterministic).
+
+## Stable QSA block selection
+
+Set `SGLANG_QSA_STABLE_TOPK=1` before starting the server to use the deterministic FlashInfer selector for Qwen sparse attention during prefill and decode. This option defaults to off and requires a CUDA GPU that supports FlashInfer's graph-safe deterministic top-k. Global deterministic inference already enables this selector.
+
+For identical scores, ties favor the smaller compressed-block index. The setting affects only QSA selection and can increase latency, particularly for short decode rows that would otherwise skip scoring. Generations can still vary across batch shapes or prefill chunk boundaries.
