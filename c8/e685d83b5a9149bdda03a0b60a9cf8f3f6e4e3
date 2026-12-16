@@ -1,0 +1,39 @@
+test/registered/kernels/ops/attention/test_fp4_indexer.py
+  s_a9bb5fad26c868::t_c5a0a4876f0816 613-765
+python/sglang/kernels/ops/attention/dsv4/fp4_indexer.py
+  s_a9bb5fad26c868::t_487eb15ddba64d 611,619,647-652,659-660,679,752,754,768-775,784-790,797-801,833-834,853,875-877,879-907,911
+  s_a9bb5fad26c868::t_fe6f55a16eb854 25-27
+  s_a9bb5fad26c868::t_b883d506778c1f 908-909
+python/sglang/kernels/ops/attention/dsv4/fp4_rope_fake_quant.py
+  s_a9bb5fad26c868::t_c5e05a59f44a58 25,55-58,161-226
+python/sglang/srt/layers/attention/dsv4/v41_indexer/scoring.py
+  s_a9bb5fad26c868::t_f2726427980bc6 598-631
+  s_a9bb5fad26c868::t_20b8cd9aacb2f9 19,30,652
+  s_a9bb5fad26c868::t_b883d506778c1f 649-651
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "c8e685d83b5a9149bdda03a0b60a9cf8f3f6e4e3",
+  "prompts": {},
+  "sessions": {
+    "s_a9bb5fad26c868": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2647e-63a5-7490-a996-3d8bf8929262",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "砚峰 <jiangbofeng.jbf@ant-intl.com>"
+    }
+  },
+  "trace_turns": {
+    "t_20b8cd9aacb2f9": 3,
+    "t_487eb15ddba64d": 3,
+    "t_8796f8655a1779": 3,
+    "t_b883d506778c1f": 3,
+    "t_c5a0a4876f0816": 3,
+    "t_c5e05a59f44a58": 3,
+    "t_f2726427980bc6": 3,
+    "t_fe6f55a16eb854": 3
+  }
+}
