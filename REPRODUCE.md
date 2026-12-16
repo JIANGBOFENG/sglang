@@ -130,3 +130,44 @@ sgl-eval run gsm8k --base-url http://127.0.0.1:8009/v1 \
   --num-threads 64 --max-tokens 4096 --from-dataset "$GSM8K_PATH" \
   --out-dir "$RUN_DIR/gsm8k"
 ```
+
+## 7. HiCache Linker with split PD transfers
+
+This is a separate, opt-in two-host configuration. Place Prefill and Decode
+on different hosts with four compute GPUs each. Use a separate 1 TiB
+Mooncake store. On each engine host, dedicate one RDMA device to the store
+and pass the other GPU-local devices to `--disaggregation-ib-device`.
+Use your own device names, master address and local IPs.
+
+Start from the optimized 1017 launch options. Keep Mooncake transport and
+early Decode allocation on both ends. Enable
+`--enable-unified-cache-external-linker` on both, and supply
+`--unified-cache-external-linker-config` as a JSON object. Retain your
+Mooncake connection settings and set `load_mode` to `"prefetch"` and
+`prefetch_async_lookup` to `true`. Use the Mooncake backend.
+
+* Prefill uses `--optimistic-prefill-attempts 1`. An eligible completed
+  prompt can wait for the receiver's prefix and addresses in the transport
+  queue. On arrival, the sender skips the cached pages before CP filtering.
+* Decode uses `--disaggregation-decode-enable-radix-cache`, TP 4 with
+  `--attn-dp-size 4`, GPU receive, and the following additional Linker keys
+  on Decode only: `"decode_prefetch": true, "decode_pool_share": 50`.
+  The share is a percentage of missing, reusable FULL pages, rounded down.
+  Set it to 0 for direct transfer or 100 to query all eligible pages.
+  Leave the radix and Linker settings unchanged when comparing shares.
+
+Decode checks completed lookups before launch and completed cache reads
+before allocation. It can publish a stable destination as soon as its
+allocation event is ready. An accepted Pool read owns the first part of
+the fresh allocation. Prefill sends the suffix and SWA state in parallel.
+Decode waits for both writers. A rejected read falls back to direct transfer
+before publication. A failed read after publication fails the request.
+
+The split path requires local attention decisions (attention TP, CP and PP
+all equal to one on Decode), static device pages, and a paged SWA tail.
+It is disabled by default. Related upstream work includes
+[#47919](https://github.com/sgl-project/sglang/pull/47919),
+[#57007](https://github.com/sgl-project/sglang/pull/57007) and
+[#58039](https://github.com/sgl-project/sglang/pull/58039).
+The scheduler checkpoints, early address publication and split transfer
+are additional changes in this reproduction.

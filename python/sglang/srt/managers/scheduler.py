@@ -618,6 +618,11 @@ class Scheduler(
         self.enable_unified_cache_external_linker = (
             get_memory().enable_unified_cache_external_linker
         )
+        linker_config = get_memory().unified_cache_external_linker_config or {}
+        self.decode_pool_share = linker_config.get("decode_pool_share", 50)
+        self.enable_decode_linker_prefetch = (
+            linker_config.get("decode_prefetch") is True and self.decode_pool_share > 0
+        )
         self.enable_decode_hicache = (
             get_disagg().disaggregation_decode_enable_radix_cache
             and self.enable_hierarchical_cache

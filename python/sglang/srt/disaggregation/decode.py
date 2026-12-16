@@ -480,6 +480,12 @@ class DecodeRequest:
     # the release timeout of a later hold starts there.
     receive_failed_at: Optional[float] = None
 
+    linker_prefetch_started: bool = False
+    pd_split_future: Any = None
+    pd_split_transfer: Any = None
+    pd_split_failed: bool = False
+    linker_lookup_start: Optional[int] = None
+
     # HiCache Status
     prefix_match: Optional[DecodePrefixMatch] = None
     hicache_restored_kv_indices: Optional[torch.Tensor] = None
@@ -487,6 +493,20 @@ class DecodeRequest:
     hicache_restore_lock: Optional[TreeLock] = None
     hicache_load_consumer_index: int = -1
     hicache_restore_status: HiCacheRestoreResult = HiCacheRestoreResult.PENDING
+
+    def poll_pool_read(self) -> bool:
+        """Keep both the request and its destination live until the writer stops."""
+        future = self.pd_split_future
+        if not future.done():
+            return False
+        try:
+            self.pd_split_failed = future.cancelled() or future.result() is not True
+        except Exception:
+            logger.exception("Decode split Get failed")
+            self.pd_split_failed = True
+        self.pd_split_future = None
+        self.pd_split_transfer = None
+        return True
 
 
 class _PendingPublish(msgspec.Struct, frozen=True):
@@ -507,6 +527,16 @@ class _PendingReceive(msgspec.Struct, frozen=True):
     move_epoch: int
     page_size: int
     refresh: Callable[[], Tuple[Any, Optional[List]]]
+
+
+def _local_decode_linker_decisions() -> bool:
+    # Never branch on local load across attention collectives or PP stages.
+    parallel = get_parallel()
+    return (
+        parallel.attn_tp_size == 1
+        and parallel.attn_cp_size == 1
+        and parallel.pp_size == 1
+    )
 
 
 class DecodePreallocQueue(DecodeHiCachePreallocMixin):
@@ -1229,7 +1259,51 @@ class DecodePreallocQueue(DecodeHiCachePreallocMixin):
 
             decode_req.awaiting_prefill_dp_rank = True
 
-    def _match_prefix_and_lock(self, req: Req) -> DecodePrefixMatch:
+    def _decode_linker_prefetch_ready(self, decode_req: DecodeRequest) -> bool:
+        req = decode_req.req
+        if (
+            not self.scheduler.enable_decode_linker_prefetch
+            or decode_req.is_rebootstrap
+            or _is_fake_transfer(req)
+        ):
+            return True
+        linker = self.tree_cache.linker
+        if not decode_req.linker_prefetch_started:
+            decode_req.linker_prefetch_started = True
+            req._pd_split_plan = None
+            req._pd_pool_share = self.scheduler.decode_pool_share
+            # Only the verified DP-local, FULL-only D path can make this
+            # decision without a cross-rank agreement or a page rebind.
+            if not (
+                _local_decode_linker_decisions()
+                and self._uses_swa_tail_prealloc()
+                and not get_memory().enable_unified_memory
+                and not self.scheduler.enable_hisparse
+                and not self.scheduler.enable_decode_hicache
+                and not self.transfer_queue.enable_staging
+                and linker.prefetch_async_lookup
+                and not linker.kv_sharded
+                and isinstance(self.token_to_kv_pool, DeepSeekV4TokenToKVPool)
+                and sum(
+                    all(c is not w for w in linker._windows) for c in linker._components
+                )
+                == 1
+                and req.bidir_prefix_len < 0
+            ):
+                return True
+            linker.prefetch(
+                req,
+                decode_max_prefix_len=self._decode_max_prefix_len(req),
+                decode=True,
+            )
+            if (
+                linker.prefetch_async_lookup
+                and req.cache_request_handle in linker.prefetches
+            ):
+                decode_req.linker_lookup_start = req.prefix_len
+        return linker.check_prefetch_progress(req.cache_request_handle)
+
+    def _decode_max_prefix_len(self, req: Req) -> Optional[int]:
         max_prefix_len = None
         if self._uses_swa_tail_prealloc():
             fill_len = pre_alloc_fill_len(req)
@@ -1244,6 +1318,10 @@ class DecodePreallocQueue(DecodeHiCachePreallocMixin):
                 if max_prefix_len is None
                 else min(max_prefix_len, req.bidir_prefix_len)
             )
+        return max_prefix_len
+
+    def _match_prefix_and_lock(self, req: Req) -> DecodePrefixMatch:
+        max_prefix_len = self._decode_max_prefix_len(req)
         # Match and lock only reusable FULL KV. The entire SWA tail must be
         # freshly allocated, including when the prefix comes from L2/L3.
         result = match_kv_cache(
@@ -1779,6 +1857,10 @@ class DecodePreallocQueue(DecodeHiCachePreallocMixin):
             if rids_to_check is not None and decode_req.req.rid not in rids_to_check:
                 continue
             if isinstance(decode_req.req.finished_reason, FINISH_ABORT):
+                if decode_req.linker_prefetch_started:
+                    handle = decode_req.req.cache_request_handle
+                    self.tree_cache.linker.release_request(handle)
+                    self.tree_cache.discard_storage_prefetch_accounting(handle)
                 self.scheduler.output_streamer.stream_output(
                     [decode_req.req],
                     decode_req.req.return_logprob,
@@ -1875,6 +1957,8 @@ class DecodePreallocQueue(DecodeHiCachePreallocMixin):
 
             # Memory estimation: don't add if the projected memory cannot be met
             # TODO: add new_token ratio
+            if not self._decode_linker_prefetch_ready(decode_req):
+                continue
             fill_len = pre_alloc_fill_len(decode_req.req)
             prefix_match: Optional[DecodePrefixMatch] = None
             use_decode_radix_cache = (
@@ -2043,6 +2127,15 @@ class DecodePreallocQueue(DecodeHiCachePreallocMixin):
                     extra_reserved_reqs=num_device_preallocated + 1,
                 )
             decode_req.req.kv.protect_prefix(total_prefix_len)
+            # The protection length remains the real radix hit length. The
+            # request, not the radix tree, owns the newly allocated Pool span.
+            if (
+                prefix_len == total_prefix_len
+                and getattr(decode_req.req, "_pd_split_plan", None) is not None
+            ):
+                total_prefix_len = self.tree_cache.linker.start_split_read(
+                    decode_req, dst_kv_indices, prefix_len, fill_len
+                )
 
             if self._defer_publish:
                 decode_req.metadata_buffer_index = (
@@ -2104,6 +2197,38 @@ class DecodePreallocQueue(DecodeHiCachePreallocMixin):
         self.note_destinations_queued(len(preallocated_reqs))
 
         return preallocated_reqs, failed_reqs
+
+    def try_publish_ready_linker_destination(self) -> None:
+        if (
+            not self._defer_publish
+            or len(self._pending_publish) != 1
+            or not self.scheduler.enable_decode_linker_prefetch
+            or not _local_decode_linker_decisions()
+        ):
+            return
+        entry = self._pending_publish[0]
+        request = entry.decode_req
+        if (
+            request.linker_lookup_start is None
+            or entry.total_prefix_len <= request.linker_lookup_start
+            or request.is_rebootstrap
+            or not request.awaiting_publish
+            or request.kv_receiver is None
+            or request.req.finished_reason is not None
+            or request.pending_metadata is not None
+            or request.pending_receive is not None
+            or request.host_staged
+            or request.receive_failed_at is not None
+            or self._storage().move_epoch() != entry.move_epoch
+        ):
+            return
+        # If allocation is still fenced by a forward, leave the original
+        # publication point alone. The event query does not wait for the GPU.
+        if not entry.allocated.query():
+            return
+        # Reuse failure poll, epoch check, held row references, stream
+        # dependencies, metadata accounting and transfer-queue bookkeeping.
+        self.publish_pending_destinations()
 
     def publish_pending_destinations(self) -> None:
         """Send the destinations allocated by an earlier `move_preallocated`,
@@ -3827,6 +3952,13 @@ class DecodeTransferQueue(DecodeHiCacheTransferMixin):
                 if rids_to_check[decode_req.req.rid]:
                     poll = KVPoll.Failed
 
+            # The peers write disjoint pages. Do not commit, release on abort,
+            # or recycle a destination while either writer can still reach it.
+            if decode_req.pd_split_future is not None:
+                if not decode_req.poll_pool_read():
+                    continue
+            if decode_req.pd_split_failed and poll == KVPoll.Success:
+                poll = KVPoll.Failed
             if poll == KVPoll.Failed:
                 outcomes[decode_req.req.rid] = True
                 self._abort_failed_transfer(decode_req)
@@ -3836,6 +3968,9 @@ class DecodeTransferQueue(DecodeHiCacheTransferMixin):
                 )
                 is_propagated = False
                 failure_reason = "KV transfer failed"
+                if decode_req.pd_split_failed:
+                    error_message += " (split Pool prefix failed after handoff)"
+                    failure_reason = "split Pool Get failed"
                 try:
                     decode_req.kv_receiver.failure_exception()
                 except Exception as e:
@@ -4297,6 +4432,7 @@ class SchedulerDisaggregationDecodeMixin:
 
             # Launch the current batch
             if batch:
+                self._poll_decode_lookup_before_launch()
                 with span("forward", self.forward_ct + 1):
                     batch_result = self.run_batch(batch)
                 # Allocation may read page indices back to the host. Submit it
@@ -4310,6 +4446,11 @@ class SchedulerDisaggregationDecodeMixin:
                 if prealloc_deferred:
                     self._preallocate_new_requests()
                 self._sched_idled = True
+
+            # Only after this launch is enqueued. Avoid adding work before
+            # the launch itself or changing non-overlap scheduling.
+            if batch and self.enable_decode_linker_prefetch:
+                self.disagg_decode_prealloc_queue.try_publish_ready_linker_destination()
 
             # Process the last batch
             if self.last_batch:
@@ -4677,7 +4818,45 @@ class SchedulerDisaggregationDecodeMixin:
                 )
         return {id(req) for req, done in zip(pending, ready.tolist()) if done}
 
+    def _poll_decode_lookup_before_launch(self: Scheduler) -> None:
+        # The scheduler owns allocation, publication and collective ordering.
+        # Only advance completed work. Keep all original GPU reuse fences.
+        if (
+            not self.enable_decode_linker_prefetch
+            or not _local_decode_linker_decisions()
+        ):
+            return
+        linker = self.tree_cache.linker
+        if not linker.prefetch_async_lookup or not linker.prefetches:
+            return
+        for request, state in linker.prefetches.items():
+            future = state.lookup_future
+            if future is None or state.discard:
+                continue
+            ready = future.done()
+            if ready:
+                linker.check_prefetch_events()
+                return
+
+    def _consume_completed_decode_reads(self: Scheduler) -> None:
+        if (
+            not self.enable_decode_linker_prefetch
+            or not _local_decode_linker_decisions()
+        ):
+            return
+        linker = self.tree_cache.linker
+        if not linker.prefetch_async_lookup or not linker.prefetches:
+            return
+        for handle, state in linker.prefetches.items():
+            if state.discard or state.lookup_future is not None:
+                continue
+            if state.load_future is not None and state.load_future.done():
+                linker.check_prefetch_events()
+                return
+
     def _preallocate_new_requests(self: Scheduler) -> None:
+        if self.enable_decode_linker_prefetch:
+            self._consume_completed_decode_reads()
         self.disagg_decode_prealloc_queue.move_preallocated(
             self.disagg_decode_transfer_queue.queue
         )
@@ -4687,9 +4866,8 @@ class SchedulerDisaggregationDecodeMixin:
         """Return whether the overlap loop must preallocate after its launch."""
         if self.enable_decode_hicache:
             self.tree_cache.check_hicache_events()
-        elif (
-            getattr(self.tree_cache, "linker", None) is not None
-            and self.tree_cache.linker.pending_offloads
+        elif getattr(self.tree_cache, "linker", None) is not None and (
+            self.tree_cache.linker.pending_offloads or self.tree_cache.linker.prefetches
         ):
             self.tree_cache.check_hicache_events()
 

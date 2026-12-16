@@ -378,6 +378,7 @@ def validate_decode_radix_cache(
     token_to_kv_pool: object,
     is_hybrid_swa: bool,
     enable_hierarchical_cache: bool,
+    token_to_kv_pool_allocator: object = None,
 ) -> None:
     """Reject decode-side radix cache on KV layouts its prefix reuse cannot serve.
 
@@ -395,17 +396,41 @@ def validate_decode_radix_cache(
             "device-resident cache and is incompatible with "
             "--enable-hierarchical-cache."
         )
-    # DeepSeek-V4 qualifies only on the unified KV layout (bf16 or fp8 rows): its
-    # SWA ring and c128 state are request-scoped and always transferred whole, so
-    # the tree shares only the compressed full-attention pages.
-    if getattr(model_config, "is_compressed_kv_arch", False) and not getattr(
-        token_to_kv_pool, "_unified_kv", False
-    ):
-        raise ValueError(
-            "--disaggregation-decode-enable-radix-cache with DeepSeek-V4 "
-            "requires the unified KV layout "
-            "(SGLANG_HACK_FLASHMLA_BACKEND=unified_kv_triton)."
+    # Only FULL pages may be shared. The packed CUDA Linker path below
+    # requires a paged allocator for the request-owned SWA tail.
+    compressed_kv = getattr(model_config, "is_compressed_kv_arch", False)
+    unified_kv = getattr(token_to_kv_pool, "_unified_kv", False)
+    if compressed_kv and not unified_kv:
+        # The Decode path matches full pages and
+        # keeps allocation and transfer of the SWA tail on the existing path.
+        disagg = get_disagg()
+        cuda_linker_radix = (
+            (get_memory().unified_cache_external_linker_config or {}).get(
+                "decode_prefetch"
+            )
+            is True
+            and isinstance(token_to_kv_pool, DeepSeekV4TokenToKVPool)
+            and str(token_to_kv_pool.device).split(":", 1)[0] == "cuda"
+            and not is_hip()
+            and token_to_kv_pool.kv_layout.value == "v4"
+            and token_to_kv_pool.needs_paged_swa_allocator
+            and token_to_kv_pool.request_window is None
+            and disagg.disaggregation_mode == "decode"
+            and disagg.disaggregation_decode_host_receive_threshold == 1
+            and get_memory().enable_unified_cache_external_linker
+            and getattr(token_to_kv_pool_allocator, "page_size", 0) > 1
+            and callable(
+                getattr(token_to_kv_pool_allocator, "alloc_extend_swa_tail", None)
+            )
         )
+        if cuda_linker_radix:
+            logger.info("CUDA Decode radix for packed KV and paged SWA")
+        else:
+            raise ValueError(
+                "--disaggregation-decode-enable-radix-cache with DeepSeek-V4 "
+                "requires the unified KV layout "
+                "(SGLANG_HACK_FLASHMLA_BACKEND=unified_kv_triton)."
+            )
     if model_config.is_hybrid_swa_compress:
         raise ValueError(
             "--disaggregation-decode-enable-radix-cache does not support "
@@ -505,6 +530,7 @@ def build_kv_cache(
             token_to_kv_pool=token_to_kv_pool,
             is_hybrid_swa=is_hybrid_swa,
             enable_hierarchical_cache=enable_hierarchical_cache,
+            token_to_kv_pool_allocator=token_to_kv_pool_allocator,
         )
 
     effective_chunked_prefill_size = get_schedule().chunked_prefill_size

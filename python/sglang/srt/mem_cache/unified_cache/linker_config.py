@@ -22,6 +22,14 @@ def parse_linker_load_options(
     load_mode = backend_config.pop("load_mode", "layer_wise")
     prefetch_policy = backend_config.pop("prefetch_policy", "timeout")
     prefetch_async_lookup = backend_config.pop("prefetch_async_lookup", False)
+    decode_prefetch = backend_config.pop("decode_prefetch", False)
+    if not isinstance(decode_prefetch, bool):
+        raise ValueError("Linker decode_prefetch must be a boolean.")
+    share = backend_config.pop("decode_pool_share", 50)
+    if type(share) is not int or share not in (0, 50, 100):
+        raise ValueError("Linker decode_pool_share must be 0, 50 or 100.")
+    if decode_prefetch and (not prefetch_async_lookup or load_mode != "prefetch"):
+        raise ValueError("decode_prefetch requires prefetch mode and async lookup.")
     if load_mode not in ("layer_wise", "prefetch"):
         raise ValueError(f"Invalid linker load_mode: {load_mode!r}.")
     if prefetch_policy not in ("best_effort", "wait_complete", "timeout"):

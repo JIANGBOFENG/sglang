@@ -45,6 +45,7 @@ from sglang.srt.mem_cache.base_prefix_cache import (
     InsertParams,
     MatchResult,
 )
+from sglang.srt.mem_cache.common import _req_radix_key, match_kv_cache
 from sglang.srt.mem_cache.hicache_storage import (
     PoolName,
     PoolTransfer,
@@ -680,7 +681,13 @@ class UnifiedCacheLinkerWrapper:
             for group in (self.cache.attn_cp_group, self.cache.attn_tp_group)
         )
 
-    def prefetch(self, req: Req) -> None:
+    def prefetch(
+        self,
+        req: Req,
+        *,
+        decode_max_prefix_len: int | None = None,
+        decode: bool = False,
+    ) -> None:
         """Stage a queued request; publish only after all ranks succeed."""
         if self.load_mode != "prefetch":
             return
@@ -690,20 +697,45 @@ class UnifiedCacheLinkerWrapper:
                 self._cancel_prefetch(previous, reason="released")
         if self.cache.disable or request in self.prefetches:
             return
-        req.init_next_round_input(self.cache, cow_mamba=False)
+        if decode:
+            match_kv_cache(
+                req,
+                self.cache,
+                req.origin_input_ids,
+                cow_mamba=False,
+                max_prefix_len=decode_max_prefix_len,
+                probe_external=False,
+            )
+        else:
+            req.init_next_round_input(self.cache, cow_mamba=False)
         if is_virtual_node(req.last_node) or req.positional_embed_overrides is not None:
             return
         page = self.cache.page_size
-        key = RadixKey.from_req(
-            req,
-            req.full_untruncated_fill_ids,
-            is_bigram=self.cache.tree_core.is_eagle,
-            limit=req._compute_max_prefix_len(len(req.full_untruncated_fill_ids)),
-        ).page_aligned(page)
+        if decode:
+            key = _req_radix_key(
+                self.cache, req, req.origin_input_ids, decode_max_prefix_len
+            )
+            key, _ = key.maybe_to_bigram_view(self.cache.tree_core.is_eagle)
+            key = key.page_aligned(page)
+        else:
+            key = RadixKey.from_req(
+                req,
+                req.full_untruncated_fill_ids,
+                is_bigram=self.cache.tree_core.is_eagle,
+                limit=req._compute_max_prefix_len(len(req.full_untruncated_fill_ids)),
+            ).page_aligned(page)
         start = req.prefix_len
         last_hash = self.cache.get_last_hash_value(req.last_node)
         if len(key) <= start or (start and last_hash is None):
             return
+        # Limit the lookup itself. Reuse the backend lease for exactly
+        # the returned prefix; never issue a blocking re-lookup for half.
+        share = getattr(req, "_pd_pool_share", 0) if decode else 0
+        if share:
+            take = ((len(key) - start) // page) * share // 100
+            if take < 1 or start % page:
+                return
+            key = key[: start + take * page]
         hashes = get_storage_hash_str(key[start:], last_hash, page_size=page)
         lookups = [
             c.build_external_linker_transfer(LinkerTransferPhase.LOOKUP, None, hashes)
@@ -711,6 +743,10 @@ class UnifiedCacheLinkerWrapper:
         ]
         if any(t is None for t in lookups):
             return
+        if share:
+            anchor = next(t for t in lookups if t.name == PoolName.KV)
+            anchor._pd_full_only = True
+            lookups = [anchor]
         anchor_node_id = req.last_node
         lookup_future = None
         pages = 0
@@ -882,8 +918,63 @@ class UnifiedCacheLinkerWrapper:
             self._finish_prefetch(request, publish=False)
             return
 
+        if getattr(state.req, "_pd_pool_share", 0):
+            # No load has been launched. Return the proposal to the owner;
+            # a second local match and allocation validate it before use.
+            if (
+                not state.discard
+                and state.req.cache_request_handle == request
+                and pages == max(restorable, default=0)
+            ):
+                state.req._pd_split_plan = (
+                    request,
+                    state.device_hit_len,
+                    tuple(state.hashes[:pages]),
+                    len(state.key),
+                )
+            assert state.load_future is None and not state.component_transfers
+            self.prefetches.pop(request)
+            self.cache.dec_lock_ref(state.anchor_node_id, state.anchor_lock)
+            return
         state.lookup_future = None
         self._start_prefetch_load(request, state, pages, restorable)
+
+    def start_split_read(self, request, destination, local_len, fill_len):
+        """Use fresh request-owned FULL slots, never radix slots or SWA tails."""
+        req = request.req
+        plan, req._pd_split_plan = getattr(req, "_pd_split_plan", None), None
+        if plan is None:
+            return local_len
+        handle, start, hashes, safe_end = plan
+        n = len(hashes) * self.cache.page_size
+        end = local_len + n
+        if (
+            handle != req.cache_request_handle
+            or start != local_len
+            or not n
+            or n > len(destination)
+            or end > safe_end
+            or end >= fill_len
+            or local_len % self.cache.page_size
+            or req.finished_reason is not None
+        ):
+            return local_len
+        transfer = PoolTransfer(
+            name=PoolName.KV,
+            keys=list(hashes),
+            device_indices=destination[:n].to(torch.int64),
+        )
+        try:
+            future = self.cache_linker.prefetch([transfer])
+        except Exception:
+            logger.warning("Split KV submission failed before handshake", exc_info=True)
+            return local_len
+        if future is None:
+            return local_len
+        # No cancellation or rewind after publishing the suffix boundary.
+        request.pd_split_future = future
+        request.pd_split_transfer = transfer
+        return end
 
     def _prefetch_hit_pages(
         self,

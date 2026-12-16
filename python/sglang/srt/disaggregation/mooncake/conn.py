@@ -4289,6 +4289,57 @@ class MooncakeKVManager(StagingManagerMixin, CommonKVManager):
 
 class MooncakeKVSender(CommonKVSender):
     supports_host_tensor_indices = True
+    parked_prefix_len = 0
+    parkable_states = {
+        StateType.DSA,
+        StateType.DSA_TAIL,
+        StateType.BLOCK_SCALE,
+        StateType.SWA,
+        StateType.BLOCK_SCALE_SWA,
+        StateType.SWA_RING,
+        StateType.DSV4_REQUEST_STATE,
+        StateType.REQUEST_ROW,
+        StateType.DRAFT_RING,
+        StateType.CORRECTOR_RING,
+    }
+
+    def resolve_parked_send(self, chunk: TransferKVChunk, prefix: int) -> None:
+        """Slice before CP/shard filtering. Destination offsets start at zero."""
+        args = self.kv_mgr.kv_args
+        if not 0 <= prefix <= chunk.num_kv_tokens or prefix % args.page_size:
+            raise ValueError(f"Invalid decode prefix length {prefix}")
+        peers = list(self.kv_mgr.transfer_infos[chunk.room].values())
+        if any(p.decode_prefix_len not in (None, prefix) for p in peers):
+            raise ValueError("Decode ranks disagree on the cached prefix")
+        skip = prefix // args.page_size
+        pages = chunk.prefill_kv_indices[skip:]
+        states = chunk.state_indices
+        for i, kind in enumerate(args.state_types):
+            if kind in (StateType.DSA, StateType.BLOCK_SCALE):
+                states[i] = states[i][skip:]
+            elif kind in (StateType.SWA, StateType.BLOCK_SCALE_SWA):
+                # Window units can have a different size from the KV pages.
+                # Both tails end at the prompt boundary.
+                size = max(
+                    (
+                        len(p.dst_state_indices[i])
+                        for p in peers
+                        if not p.is_dummy and i < len(p.dst_state_indices)
+                    ),
+                    default=len(states[i]),
+                )
+                if size > len(states[i]):
+                    raise ValueError("Invalid decode window size")
+                states[i] = states[i][len(states[i]) - size :]
+        self.parked_prefix_len = prefix
+        self.init(len(pages), chunk.prefill_aux_index)
+        pages, positions, last, skip_send = self._prepare_send_indices(pages, states)
+        assert last and not skip_send
+        chunk.prefill_kv_indices = pages
+        chunk.index_slice = positions
+        chunk.num_kv_tokens -= prefix
+        self._transfer_start_time = time.perf_counter()
+        self._record_transfer_indices(pages, states)
 
     @mooncake_trace_func(MooncakeRequestStage.MOONCAKE_SEND)
     def send(
