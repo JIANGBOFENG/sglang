@@ -1,0 +1,40 @@
+python/sglang/srt/layers/attention/qsa/qsa_indexer.py
+  s_0d54955fa6ff8f::t_b357527237ef82 14,613
+python/sglang/srt/layers/attention/qsa/kernel.py
+  s_0d54955fa6ff8f::t_6ee1852c4e7117 13,30,32
+  s_0d54955fa6ff8f::t_313b10b1035706 12,29,31,33-35,58,453
+docs/docs/advanced_features/deterministic_inference.mdx
+  s_0d54955fa6ff8f::t_2b4627e8ef520b 226-228
+  s_0d54955fa6ff8f::t_fd2fa21ca77c14 229-231
+test/registered/kernels/ops/attention/qsa/test_qsa_determinism.py
+  s_0d54955fa6ff8f::t_88f9ba497f88b7 12,26,35-45,119
+  s_0d54955fa6ff8f::t_c17950dbdc0ac3 70-80,87,94-96,113-116
+python/sglang/srt/environ.py
+  s_0d54955fa6ff8f::t_ce291c6667f199 357-358
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "eec64f3523366baae2159a373b150f1d5579fb52",
+  "prompts": {},
+  "sessions": {
+    "s_0d54955fa6ff8f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a277c8-2159-7b43-9248-f35755740b16",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "砚峰 <jiangbofeng.jbf@ant-intl.com>"
+    }
+  },
+  "trace_turns": {
+    "t_2b4627e8ef520b": 4,
+    "t_313b10b1035706": 4,
+    "t_6ee1852c4e7117": 4,
+    "t_88f9ba497f88b7": 4,
+    "t_b357527237ef82": 4,
+    "t_c17950dbdc0ac3": 4,
+    "t_ce291c6667f199": 4,
+    "t_fd2fa21ca77c14": 4
+  }
+}
