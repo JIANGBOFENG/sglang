@@ -1,0 +1,71 @@
+python/sglang/srt/mem_cache/deepseek_v4_memory_pool.py
+  s_de5c7ec30ea353::t_f7435cb604a371 64-95,1059-1061,1095,1405-1417,1419-1424,1426-1427,2343-2352,2354
+  s_616e56d5eeaf38::t_3e4588759d9613 1418,1425,2353,2355
+python/sglang/srt/layers/attention/deepseek_v4_backend.py
+  s_de5c7ec30ea353::t_07bbf103b741b2 3966,4082
+  s_de5c7ec30ea353::t_f7435cb604a371 3967,4083
+python/sglang/kernels/ops/attention/dsv4/fp4_rope_fake_quant.py
+  s_de5c7ec30ea353::t_3ac787413a705d 25,74-77
+python/sglang/srt/model_executor/pool_configurator.py
+  s_de5c7ec30ea353::t_f7435cb604a371 43,50,1370-1375,1770-1771,1780
+test/registered/kernels/ops/attention/test_fp4_indexer.py
+  s_de5c7ec30ea353::t_55172f7ed13eff 447-450,620-640,642-697,704-707,710-715,717-722
+  s_616e56d5eeaf38::t_c1df1e176fa5d0 520-617
+  s_de5c7ec30ea353::t_df99a7468623b6 708-709
+  s_616e56d5eeaf38::t_681b9006d94f9e 468-472,476-482,485-488,490-499,503,506-509,514-519,618-619
+  s_de5c7ec30ea353::t_2ca7c647c60df4 408-412,419-423,426-446
+  s_de5c7ec30ea353::t_a93e36aba5bc33 424-425
+  s_616e56d5eeaf38::t_f8ba68f923b549 451-467,473-475,483-484,489,500-502,504-505,510-513
+  s_de5c7ec30ea353::t_108dce4813d249 641
+  s_de5c7ec30ea353::t_4e47617af5f601 413-418
+  s_de5c7ec30ea353::t_57c95eb75f929b 698-703,716
+python/sglang/kernels/ops/attention/dsv4/fp4_indexer.py
+  s_616e56d5eeaf38::t_be6d9d2439ee9c 359-369,371-372,412-415,419,688,691,707-712,721-727,732-733,735-744
+  s_de5c7ec30ea353::t_39a4e3a0ab58ad 493,546,663,828
+  s_616e56d5eeaf38::t_392b51c21b06f8 471,498-500,514-515,517,547,555,557-569,596,617,634,641,750,771,788-789,793-794,797,804,849-850,869-870,872,894,900,924
+  s_616e56d5eeaf38::t_3afe1a6fa70662 521-532,589
+  s_616e56d5eeaf38::t_89969a1adddaaa 416-417,671,689,696-698
+python/sglang/srt/layers/attention/dsv4/v41_indexer/scoring.py
+  s_616e56d5eeaf38::t_3afe1a6fa70662 20,34,645-653,705
+  s_616e56d5eeaf38::t_d0666608500fcd 636-640,642-644
+  s_616e56d5eeaf38::t_58660cab6fb513 635,641
+  s_616e56d5eeaf38::t_7236c599cc457f 654-655,658,660,665,678,704
+  s_de5c7ec30ea353::t_3ab95799ae5771 629-634,656-657,659,661-664,666-668
+  s_de5c7ec30ea353::t_2e4b4e8e31be3c 675-677,679-703,706
+python/sglang/srt/environ.py
+  s_de5c7ec30ea353::t_39a4e3a0ab58ad 2286
+  s_616e56d5eeaf38::t_c1bbf2f2e38297 2285
+  s_de5c7ec30ea353::t_f7435cb604a371 2289-2290
+  s_616e56d5eeaf38::t_3afe1a6fa70662 2287-2288
+python/sglang/kernels/ops/attention/dsv4/sm90_index_k.py
+  s_de5c7ec30ea353::t_07bbf103b741b2 7-9,95,179,377
+  s_de5c7ec30ea353::t_af293535df688f 1-6,10-11,14,17-39,42-56,68-78,80-86,90-93,96-98,100-115,117-138,140-170,172-178,180-213,215-230,232-244,246-250,252-269,271-303,305-338,340-351,354-374,376,378-382,384-411
+  s_616e56d5eeaf38::t_ea67905ffb1be3 12-13,41,57-67,87-89,94,99,116,352-353
+  s_616e56d5eeaf38::t_ab215e1a4dd4bc 15-16,40,79,139,171,214,231,245,251,270,304,339,375,383
+python/sglang/srt/mem_cache/kv_cache_configurator.py
+  s_de5c7ec30ea353::t_f7435cb604a371 71,2215-2216
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1a25969e2657b04aa33b808cc66ddb83c643e4c9",
+  "prompts": {},
+  "sessions": {
+    "s_616e56d5eeaf38": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23591-4118-7ac2-8a26-aa0ff18ebedb",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "砚峰 <jiangbofeng.jbf@ant-intl.com>"
+    },
+    "s_de5c7ec30ea353": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a234d1-923f-73b3-baa3-9794c9def6a5",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "砚峰 <jiangbofeng.jbf@ant-intl.com>"
+    }
+  }
+}
