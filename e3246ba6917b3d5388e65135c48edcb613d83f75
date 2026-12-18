@@ -1,0 +1,38 @@
+test/registered/kernels/ops/attention/test_fp4_indexer.py
+  s_a9bb5fad26c868::t_26cb978951e2da 961-963,972-974,977-979
+  s_a9bb5fad26c868::t_d3e5f2368ef777 915-960,964-971,975-976,980-982
+python/sglang/srt/layers/attention/deepseek_v4_backend.py
+  s_a9bb5fad26c868::t_8dd165b41c480d 4025-4026,4097-4098,4213-4214
+python/sglang/srt/layers/attention/dsv4/v41_indexer/scoring.py
+  s_a9bb5fad26c868::t_edd0394d4dbb6c 597-616,623-655
+python/sglang/srt/mem_cache/deepseek_v4_memory_pool.py
+  s_a9bb5fad26c868::t_2ca3ecc5d27172 55-62,71-128,1108-1110,1144,1454-1474,2399-2409
+python/sglang/srt/mem_cache/kv_cache_configurator.py
+  s_a9bb5fad26c868::t_1a7d43c4506890 77,2489-2490
+python/sglang/srt/model_executor/pool_configurator.py
+  s_a9bb5fad26c868::t_72b931e84d0494 52,59,1494,1557-1560,1913-1916,1925-1931
+test/registered/unit/mem_cache/test_dsv4_compressed_pools.py
+  s_a9bb5fad26c868::t_29846f6dd5bc3a 27,46-137
+test/registered/unit/model_executor/test_pool_configurator.py
+  s_a9bb5fad26c868::t_94ca8b3a7cf664 1359-1387
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "e3246ba6917b3d5388e65135c48edcb613d83f75",
+  "prompts": {},
+  "sessions": {
+    "s_a9bb5fad26c868": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2647e-63a5-7490-a996-3d8bf8929262",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "砚峰 <jiangbofeng.jbf@ant-intl.com>"
+    }
+  },
+  "trace_turns": {
+    "t_26cb978951e2da": 8,
+    "t_d3e5f2368ef777": 8
+  }
+}

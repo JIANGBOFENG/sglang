@@ -1,0 +1,50 @@
+test/registered/kernels/ops/attention/test_fp4_indexer.py
+  s_616e56d5eeaf38::t_60d5cecdae610b 408-485,487-522,524-543,546-552,554-583,585-599,601-614,616
+  s_616e56d5eeaf38::t_b48a474484743c 486,523,544-545,553,584,600,615,617
+python/sglang/srt/layers/attention/dsv4/v41_indexer/scoring.py
+  s_616e56d5eeaf38::t_60d5cecdae610b 33,628-642,644,646-658,665-672,674-693
+  s_616e56d5eeaf38::t_ba1ad859d992b1 643
+  s_616e56d5eeaf38::t_54b9065c8fcfab 645
+  s_616e56d5eeaf38::t_b0fe967ebe67e6 673
+python/sglang/kernels/ops/attention/dsv4/fp4_rope_fake_quant.py
+  s_616e56d5eeaf38::t_60d5cecdae610b 25,74-77
+python/sglang/kernels/ops/attention/dsv4/sm90_index_k.py
+  s_616e56d5eeaf38::t_60d5cecdae610b 2-53,55,59-62,64-69,71-77,79-139,141-238,240-266,268-285
+  s_616e56d5eeaf38::t_6e8bca4290a7e9 1,54,56-58,63,70,78,140,239,267
+python/sglang/kernels/ops/attention/dsv4/fp4_indexer.py
+  s_616e56d5eeaf38::t_60d5cecdae610b 359-369,371-372,412-417,419,471,493,498-500,514-515,517,534,542,544-551,584,605,622,629,651,659,676-677,679,684-686,695-700,709-715,720-721,723-732,738,759,776-777,781-782,785,792,816,837-838,857-858,860,882,888,912
+python/sglang/srt/mem_cache/kv_cache_configurator.py
+  s_616e56d5eeaf38::t_60d5cecdae610b 71,2215-2216
+python/sglang/srt/layers/attention/deepseek_v4_backend.py
+  s_616e56d5eeaf38::t_60d5cecdae610b 3966-3967,4082-4083
+python/sglang/srt/mem_cache/deepseek_v4_memory_pool.py
+  s_616e56d5eeaf38::t_60d5cecdae610b 64-72,74-95,1059-1061,1095,1406-1416,1418-1421,1423,1425-1426,2342-2352
+  s_616e56d5eeaf38::t_bc6c97d9ca520b 73
+  s_616e56d5eeaf38::t_16bc8a631b0b4c 1405
+  s_616e56d5eeaf38::t_bb65cece2e268c 1417
+  s_616e56d5eeaf38::t_883790b495b9e1 1422
+  s_616e56d5eeaf38::t_a18d62866cb09a 1424
+  s_616e56d5eeaf38::t_e616f36c8ca3cb 2353
+python/sglang/srt/environ.py
+  s_616e56d5eeaf38::t_60d5cecdae610b 2285-2286,2288
+  s_616e56d5eeaf38::t_dfe15653198e06 2287
+python/sglang/srt/model_executor/pool_configurator.py
+  s_616e56d5eeaf38::t_60d5cecdae610b 43,50,1370-1372,1374-1375,1770-1771,1780
+  s_616e56d5eeaf38::t_08700c820af645 1373
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "be96b95688f84029c1526e9e89100f59ab38d704",
+  "prompts": {},
+  "sessions": {
+    "s_616e56d5eeaf38": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23591-4118-7ac2-8a26-aa0ff18ebedb",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "砚峰 <jiangbofeng.jbf@ant-intl.com>"
+    }
+  }
+}
