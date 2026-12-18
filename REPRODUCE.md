@@ -16,7 +16,9 @@ The two columns identify the same source trees. We removed internal email addres
 | 5 · Measured MegaMHC, gate off | `dbe57d15f7` | [`f715fa169a`](https://github.com/JIANGBOFENG/sglang/commit/f715fa169a8f4bae45a3a406ef978ce0dc4b6a2d) |
 | 6A / 6B · DSpark and MegaGate | `71062a96b6` | [`632ee70201`](https://github.com/JIANGBOFENG/sglang/commit/632ee70201435752cd83f5a81eea2e7db3fd13e6) |
 
-For a historical configuration, use `git checkout <public-hash>` in a separate clone and apply the flags for that section of the blog. Section 5 includes MegaGate support but keeps it off. Section 6 changes the DSpark draft path, so use 6A as the control for 6B. The pending KV prefetch experiment and the separate [EPLB benchmark](https://github.com/sgl-project/sglang/pull/50710) are outside this series.
+Clone the reproduction branch with its full history as shown below. To run an earlier stage, replace `632ee70201` in the checkout command with the corresponding public hash above. Keep this guide open in your browser. The measured revisions predate both the guide and the benchmark script. The [latency command](#measure-serving-latency) extracts the script from a fixed commit while leaving your serving checkout unchanged.
+
+Apply the worker flags for the selected section of the blog. Section 5 uses DeepGEMM `1d310dcb9f` with MegaGate disabled. Section 6 uses `857cb9921b` and changes the DSpark draft path, so use 6A as the control for 6B. The two-host KV prefetch experiment and the separate [EPLB benchmark](https://github.com/sgl-project/sglang/pull/50710) are outside this series.
 
 ## Install the Section 6 environment
 
@@ -25,8 +27,14 @@ Use a fresh Linux environment with CUDA 13, Python 3.12, a C++20 compiler and th
 ```bash
 git clone --branch codex/dsv41-flash-h200-1p1d-repro https://github.com/JIANGBOFENG/sglang.git sglang-h200
 cd sglang-h200
+git checkout 632ee70201
 python -m pip install -e ./python
 python -m pip install build sglang-router==0.3.2 mooncake-transfer-engine-cuda13==0.3.13.post1 sgl-eval==0.1.3
+```
+
+Sections 2–4 used the same archived DeepGEMM wheel. The following build commands apply to Sections 5 and 6 only. For Section 5, replace `857cb9921b9a0f6ebad0f4567713399e1323bc32` with `1d310dcb9f993b0427cac630949191b6330f5a41`.
+
+```bash
 git clone --branch codex/dsv41-h200-sm90-repro https://github.com/JIANGBOFENG/DeepGEMM.git ../DeepGEMM-h200
 cd ../DeepGEMM-h200
 git checkout 857cb9921b9a0f6ebad0f4567713399e1323bc32
@@ -35,7 +43,7 @@ python -m pip install --force-reinstall --no-deps dist/sgl_deep_gemm-*.whl
 cd ../sglang-h200
 ```
 
-For Section 5, build [`1d310dcb9f`](https://github.com/JIANGBOFENG/DeepGEMM/commit/1d310dcb9f993b0427cac630949191b6330f5a41) in a fresh DeepGEMM checkout. The SM90 MegaMoE base is [`cc0f53ee`](https://github.com/sgl-project/DeepGEMM/commit/cc0f53ee5e7dd8219a26cb018ef4ecd7708ba681). The Section 6 wheel is specific to the paired experiment. Reinstalling SGLang can replace it with the default wheel.
+The SM90 MegaMoE base is [`cc0f53ee`](https://github.com/sgl-project/DeepGEMM/commit/cc0f53ee5e7dd8219a26cb018ef4ecd7708ba681). The Section 6 wheel is specific to the paired experiment. Reinstalling SGLang can replace it with the default wheel.
 
 ## Launch the workers and router
 
@@ -101,10 +109,14 @@ python -m sglang_router.launch_router --pd-disaggregation \
 
 ## Measure serving latency
 
-Use a fresh output directory as `RUN_DIR`. This example uses 65,536 input tokens with a 61,440-token shared prefix, a 512-token output target and concurrency 24. The [benchmark entry point](benchmark/dsv41_h200_1p1d/benchmark_runner.py) calls the SGLang CLI with the experiment's cache handling. It flushes both workers directly before and after the ten warm-up requests. Check for four HTTP 200 responses across the two flush records. Run only on dedicated workers because flushing evicts other cached requests.
+Run this block from the SGLang repository root with the Python environment for the selected revision. Set `RUN_DIR` to a fresh output directory for each run. The same command works for every public checkout in Sections 1–6. It copies the [benchmark script](https://github.com/JIANGBOFENG/sglang/blob/abe03ca40c227d0c972d819b9fd82be562113e86/benchmark/dsv41_h200_1p1d/benchmark_runner.py) into `RUN_DIR` from Git history and uses the installed SGLang package for the benchmark.
+
+This example targets 65,536 input tokens with a 61,440-token shared prefix, 512 output tokens and concurrency 24. Run only on dedicated workers. The script flushes both workers directly before and after the ten warm-up requests, evicting other cached requests.
 
 ```bash
-python benchmark/dsv41_h200_1p1d/benchmark_runner.py \
+mkdir -p "${RUN_DIR:?Set RUN_DIR to a fresh output directory}" &&
+git show abe03ca40c227d0c972d819b9fd82be562113e86:benchmark/dsv41_h200_1p1d/benchmark_runner.py > "$RUN_DIR/benchmark_runner.py" &&
+python "$RUN_DIR/benchmark_runner.py" \
   --backend sglang --host 127.0.0.1 --port 8009 --model "$MODEL" \
   --dataset-name generated-shared-prefix --gsp-num-groups 1 \
   --num-prompts 512 --gsp-prompts-per-group 512 \
@@ -113,7 +125,9 @@ python benchmark/dsv41_h200_1p1d/benchmark_runner.py \
   --output-details --output-file "$RUN_DIR/metrics.jsonl" --disable-tqdm
 ```
 
-For each case, set both prompt counts to the requests per run and set the benchmark seed to `42 + shared prefix length + concurrency`. Use three pairs in order 6A → 6B, 6B → 6A, 6A → 6B. Compare mean request latency at the same workload with the same server seed and KV capacities.
+Check that `VERIFIED_INITIAL_FLUSH` and `VERIFIED_WORKER_FLUSH` each report HTTP 200 for ports 30011 and 30012 (four successful responses per run).
+
+For each case, set both prompt counts to the requests per run and set the benchmark seed to `42 + shared prefix length + concurrency`. For Section 6, use three pairs in order 6A → 6B, 6B → 6A, 6A → 6B. Compare mean request latency at the same workload with the same server seed and KV capacities.
 
 | Shared prefix | Request suffix | Requests per run | Concurrency |
 | ---: | ---: | ---: | --- |
