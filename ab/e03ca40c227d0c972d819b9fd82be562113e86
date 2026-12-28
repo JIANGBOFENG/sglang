@@ -1,0 +1,24 @@
+REPRODUCE.md
+  s_da9ea574bf96aa::t_4580bcc2ced0b0 1-132
+benchmark/dsv41_h200_1p1d/benchmark_runner.py
+  s_da9ea574bf96aa::t_4580bcc2ced0b0 1-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "abe03ca40c227d0c972d819b9fd82be562113e86",
+  "prompts": {},
+  "sessions": {
+    "s_da9ea574bf96aa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27923-c270-7db3-8927-1d1f5d437c6a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "砚峰 <jiangbofeng.jbf@ant-intl.com>"
+    }
+  },
+  "trace_turns": {
+    "t_4580bcc2ced0b0": 3
+  }
+}

@@ -1,0 +1,32 @@
+python/sglang/kernels/ops/elementwise/hc_combine.py
+  s_0d54955fa6ff8f::t_ba889dbb99d918 44
+  s_0d54955fa6ff8f::t_ba6e1206a729a8 7,38-43,47,50
+test/registered/kernels/ops/elementwise/test_hc_combine.py
+  s_0d54955fa6ff8f::t_c01c525dfe8616 140-159
+python/sglang/kernels/jit/csrc/elementwise/hc_combine.cuh
+  s_0d54955fa6ff8f::t_fbce7a9511a525 39,53-56,63,75,77,93,98,103-104,114,122,132,138,148,190-191,194-199
+  s_0d54955fa6ff8f::t_41cc36d2ed531d 29-31,52,116,192-193
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "7c861a67058c006e0c6d452eb2636df1b712b3b1",
+  "prompts": {},
+  "sessions": {
+    "s_0d54955fa6ff8f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a277c8-2159-7b43-9248-f35755740b16",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "砚峰 <jiangbofeng.jbf@ant-intl.com>"
+    }
+  },
+  "trace_turns": {
+    "t_41cc36d2ed531d": 4,
+    "t_ba6e1206a729a8": 4,
+    "t_ba889dbb99d918": 4,
+    "t_c01c525dfe8616": 4,
+    "t_fbce7a9511a525": 4
+  }
+}

@@ -1,0 +1,22 @@
+test/registered/kernels/ops/gemm/test_hc_mix_sm90.py
+  s_5369f5e1bf9e7f::t_7679d997079b54 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "0905bfd59324a5e3e1878d05c27d87ce6a5a6d5e",
+  "prompts": {},
+  "sessions": {
+    "s_5369f5e1bf9e7f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ab33-4cbb-7e62-b8d6-5be174899a54",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "砚峰 <jiangbofeng.jbf@ant-intl.com>"
+    }
+  },
+  "trace_turns": {
+    "t_7679d997079b54": 2
+  }
+}

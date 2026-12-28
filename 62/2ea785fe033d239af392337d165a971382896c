@@ -1,0 +1,23 @@
+python/sglang/kernels/ops/attention/dsv4/sm90_index_k.py
+  s_5369f5e1bf9e7f::t_7d220767956afb 81-88
+  s_5369f5e1bf9e7f::t_817ad872babb3d 89-90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "622ea785fe033d239af392337d165a971382896c",
+  "prompts": {},
+  "sessions": {
+    "s_5369f5e1bf9e7f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ab33-4cbb-7e62-b8d6-5be174899a54",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "砚峰 <jiangbofeng.jbf@ant-intl.com>"
+    }
+  },
+  "trace_turns": {
+    "t_7d220767956afb": 2
+  }
+}

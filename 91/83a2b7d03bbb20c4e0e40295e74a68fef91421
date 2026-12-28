@@ -1,0 +1,26 @@
+python/sglang/kernels/ops/gemm/hc_mix.py
+  s_5369f5e1bf9e7f::t_2df70b62e7930d 324-327,329-331
+test/registered/kernels/ops/gemm/test_hc_mix_sm90.py
+  s_5369f5e1bf9e7f::t_aef2a7a32dc5ca 12-14,89-112
+  s_5369f5e1bf9e7f::t_be65cf3e5dcdfa 113-114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "9183a2b7d03bbb20c4e0e40295e74a68fef91421",
+  "prompts": {},
+  "sessions": {
+    "s_5369f5e1bf9e7f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ab33-4cbb-7e62-b8d6-5be174899a54",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "砚峰 <jiangbofeng.jbf@ant-intl.com>"
+    }
+  },
+  "trace_turns": {
+    "t_2df70b62e7930d": 6,
+    "t_aef2a7a32dc5ca": 6
+  }
+}

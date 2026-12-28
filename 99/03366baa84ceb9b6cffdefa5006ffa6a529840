@@ -1,0 +1,22 @@
+REPRODUCE.md
+  s_d8a99bae5dcbb2::t_9c661ceb5e699b 19-21,30,33-37,46,112-114,117-119,128-130
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "9903366baa84ceb9b6cffdefa5006ffa6a529840",
+  "prompts": {},
+  "sessions": {
+    "s_d8a99bae5dcbb2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27f1f-eec1-7bf2-8abc-43b01f8a0628",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "砚峰 <jiangbofeng.jbf@ant-intl.com>"
+    }
+  },
+  "trace_turns": {
+    "t_9c661ceb5e699b": 13
+  }
+}
